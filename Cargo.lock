@@ -566,6 +566,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "cms-telemetry"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "cms-types"
 version = "0.0.0"
 
@@ -2056,6 +2063,14 @@ name = "toml_writer"
 version = "1.1.3+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "06bdbd8cfc056b8d2e2e85f29b56a3bdbecb527cef81eb39e3e7b98af4652770"
+
+[[package]]
+name = "traffic-share"
+version = "0.0.0"
+dependencies = [
+ "cms-telemetry",
+ "thiserror",
+]
 
 [[package]]
 name = "twox-hash"
