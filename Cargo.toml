@@ -17,6 +17,7 @@ cms-cache = { path = "crates/cms-cache" }
 cms-comments = { path = "crates/cms-comments" }
 cms-content = { path = "crates/cms-content" }
 cms-db = { path = "crates/cms-db" }
+cms-import = { path = "crates/cms-import" }
 cms-options = { path = "crates/cms-options" }
 cms-outbox = { path = "crates/cms-outbox" }
 cms-query = { path = "crates/cms-query" }
@@ -35,6 +36,8 @@ image = { version = "0.25.10", default-features = false, features = ["jpeg", "pn
 md-5 = { version = "0.11.0", default-features = false }
 pcre2 = "0.2.11"
 proptest = "1.12.0"
+# Streaming WXR pull parser for cms-import (issue #13): memory bounded per record.
+quick-xml = { version = "0.42.0", default-features = false }
 # TLS for AWS endpoints (issue #4): ring provider, no aws-lc-rs C build; the versions ureq's
 # `rustls` feature resolves, so infra crates that open TLS sockets share one TLS stack.
 rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12", "logging"] }
