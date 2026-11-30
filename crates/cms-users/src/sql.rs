@@ -55,6 +55,47 @@ pub(crate) fn select_row(
     sql.finish()
 }
 
+/// One row by a text column: `SELECT * … WHERE {column} = '{value}' LIMIT 1`.
+pub(crate) fn select_row_by(
+    dialect: Dialect,
+    table: &TableName,
+    column: &[u8],
+    value: &[u8],
+) -> Result<Sql, LiteralError> {
+    let mut sql = Statement::new(dialect);
+    sql.raw("SELECT * FROM ")
+        .bare(table.as_bytes())
+        .raw(" WHERE ")
+        .bare(column)
+        .raw(" = ")
+        .literal(value)
+        .raw(" LIMIT 1");
+    sql.finish()
+}
+
+/// The reference's password write: new hash, activation key cleared, `ID` as `%d`.
+pub(crate) fn update_password(
+    dialect: Dialect,
+    table: &TableName,
+    id: UserId,
+    hash: &[u8],
+) -> Result<Sql, LiteralError> {
+    let mut sql = Statement::new(dialect);
+    sql.raw("UPDATE ")
+        .ident(table.as_bytes())
+        .raw(" SET ")
+        .ident("user_pass")
+        .raw(" = ")
+        .literal(hash)
+        .raw(", ")
+        .ident("user_activation_key")
+        .raw(" = '' WHERE ")
+        .ident(ID)
+        .raw(" = ")
+        .number(id.as_u64());
+    sql.finish()
+}
+
 /// Insert one usermeta row: `user_id` `%d`, key and value `%s`.
 pub(crate) fn insert_meta(
     dialect: Dialect,
@@ -220,7 +261,7 @@ pub(crate) fn delete_row(
 mod tests {
     use super::{
         delete_meta_ids, delete_row, insert_meta, insert_row, select_meta, select_meta_ids,
-        select_row, update_meta, update_row,
+        select_row, select_row_by, update_meta, update_password, update_row,
     };
     use crate::UserId;
     use crate::draft::{Draft, Field};
@@ -374,6 +415,27 @@ mod tests {
             assert_eq!(
                 insert_meta(PG, &meta, id, &key, b"a\0b"),
                 Err(LiteralError::Nul)
+            );
+        }
+    }
+
+    // p7-auth's login lookups and password write, ported to the dialect builder.
+    #[test]
+    fn login_lookups_and_password_writes_match_the_reference() {
+        let opened = users_table();
+        assert!(opened.is_some());
+        if let Some((table, id)) = opened {
+            assert_eq!(
+                bytes(select_row_by(MY, &table, b"user_login", b"o'brien")),
+                br"SELECT * FROM wp_users WHERE user_login = 'o\'brien' LIMIT 1"
+            );
+            assert_eq!(
+                bytes(select_row_by(MY, &table, b"user_email", b"ada@example.test")),
+                b"SELECT * FROM wp_users WHERE user_email = 'ada@example.test' LIMIT 1"
+            );
+            assert_eq!(
+                bytes(update_password(MY, &table, id, b"$wp$2y$12$x")),
+                b"UPDATE `wp_users` SET `user_pass` = '$wp$2y$12$x', `user_activation_key` = '' WHERE `ID` = 12"
             );
         }
     }
