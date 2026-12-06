@@ -9,7 +9,7 @@ use crate::draft::Draft;
 use crate::error::Error;
 use crate::id::UserId;
 use crate::row::{User, from_set};
-use crate::sql::{delete_row, insert_row, select_row, update_row};
+use crate::sql::{delete_row, insert_row, select_row, select_row_by, update_password, update_row};
 use crate::write::Write;
 
 /// Users table stem from `contracts/inventory/tables.jsonl`.
@@ -49,7 +49,8 @@ impl<S: Store> Users<S> {
         if let Some(user) = self.hits.get(&id) {
             return Ok(Some(user.clone()));
         }
-        match self.query(&select_row(&self.table, id))? {
+        let sql = select_row(self.store.dialect(), &self.table, id)?;
+        match self.query(&sql)? {
             RowsOrFailed::Rows(set) => {
                 if let Some(user) = from_set(&set) {
                     self.hits.insert(id, user.clone());
@@ -62,13 +63,59 @@ impl<S: Store> Users<S> {
         }
     }
 
+    /// Stored row whose `user_login` equals `login`, or `None`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Unavailable`] when the store cannot talk to a server.
+    pub fn by_login(&mut self, login: &[u8]) -> Result<Option<User>, Error> {
+        self.get_by(b"user_login", login)
+    }
+
+    /// Stored row whose `user_email` equals `email`, or `None`.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Unavailable`] when the store cannot talk to a server.
+    pub fn by_email(&mut self, email: &[u8]) -> Result<Option<User>, Error> {
+        self.get_by(b"user_email", email)
+    }
+
+    /// Replace the stored password hash and clear the activation key, as the reference's
+    /// password setter does.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Unavailable`] when the store cannot talk to a server.
+    pub fn set_password(&mut self, id: UserId, hash: &[u8]) -> Result<Write, Error> {
+        let sql = update_password(self.store.dialect(), &self.table, id, hash)?;
+        let reply = self.exec(&sql)?;
+        self.hits.remove(&id);
+        match reply {
+            Reply::Done { affected, .. } if affected > 0 => Ok(Write::Replaced),
+            _ => Ok(Write::Unchanged),
+        }
+    }
+
+    // Lookups by a text column fill the id cache, so a later `get` does not re-query.
+    fn get_by(&mut self, column: &[u8], value: &[u8]) -> Result<Option<User>, Error> {
+        let sql = select_row_by(self.store.dialect(), &self.table, column, value)?;
+        match self.query(&sql)? {
+            RowsOrFailed::Rows(set) => Ok(from_set(&set).inspect(|user| {
+                self.hits.insert(user.id(), user.clone());
+            })),
+            RowsOrFailed::Failed => Ok(None),
+        }
+    }
+
     /// Insert the compact cells. The new id comes from `insert_id`.
     ///
     /// # Errors
     ///
     /// [`Error::Unavailable`] when the store cannot talk to a server.
     pub fn insert(&mut self, draft: &Draft) -> Result<Write, Error> {
-        match self.exec(&insert_row(&self.table, draft))? {
+        let sql = insert_row(self.store.dialect(), &self.table, draft)?;
+        match self.exec(&sql)? {
             Reply::Done { insert_id, .. } => match UserId::new(insert_id) {
                 Ok(id) => Ok(Write::Inserted(id)),
                 Err(_) => Ok(Write::Unchanged),
@@ -83,7 +130,8 @@ impl<S: Store> Users<S> {
     ///
     /// [`Error::Unavailable`] when the store cannot talk to a server.
     pub fn update(&mut self, id: UserId, draft: &Draft) -> Result<Write, Error> {
-        let reply = self.exec(&update_row(&self.table, id, draft))?;
+        let sql = update_row(self.store.dialect(), &self.table, id, draft)?;
+        let reply = self.exec(&sql)?;
         self.hits.remove(&id);
         match reply {
             Reply::Done { affected, .. } if affected > 0 => Ok(Write::Replaced),
@@ -97,7 +145,8 @@ impl<S: Store> Users<S> {
     ///
     /// [`Error::Unavailable`] when the store cannot talk to a server.
     pub fn delete(&mut self, id: UserId) -> Result<Write, Error> {
-        let reply = self.exec(&delete_row(&self.table, id))?;
+        let sql = delete_row(self.store.dialect(), &self.table, id)?;
+        let reply = self.exec(&sql)?;
         self.hits.remove(&id);
         match reply {
             Reply::Done { affected, .. } if affected > 0 => Ok(Write::Removed),
