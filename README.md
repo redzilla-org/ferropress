@@ -4,7 +4,34 @@ Ferropress is a Rust-native web platform compatible with WordPress. Its goal is 
 sites, plugins and themes **unchanged, without any PHP runtime installed**: WordPress behavior is
 implemented natively in Rust, and plugin/theme PHP source is executed by a PHP engine written in Rust.
 
-> **Status:** mothballed 2026-11-30. Nothing here is production-ready, and no plugin or theme is certified yet.
+> **Status:** archived 2026-12-19 (mothballed 2026-11-30). Nothing here is production-ready, and no plugin or
+> theme is certified yet.
+
+## Archived
+
+The `lambda-port` branch on GitHub is the archive of record; no local checkout is kept. It was archived
+because route66 #4569 chose WordPress on Lightsail for the blogs and found that the Lambda port never pays
+back at current savings. `main` was deliberately left at the upstream fork point, because `lambda-port`
+does not build yet (see below). Draft PR #16 and the phase issues are left open as the resume plan.
+
+The phase branches were deleted on 2026-12-19. Every tip is an ancestor of `lambda-port`, so any of them
+can be restored with `git branch <name> <sha>`:
+
+| Branch | Tip |
+|---|---|
+| p1-dialect | 2fdc85b |
+| p3-infra-aws | a0a4430 |
+| p4-infra-dsql | e636370 |
+| p5-projector | 31164bc |
+| p5-render | 7ff8c19 |
+| p6-cdk | a967cb4 |
+| p7-auth | a15176e |
+| p8-admin | b48cd0c |
+| p9-media | 97b08f7 |
+| p10-comments | 68fca45 |
+| p11-search | cd6523c |
+| p12-import | c7a8c50 |
+| p13-ops | 4064024 |
 
 ## Mothballed: what's left
 
